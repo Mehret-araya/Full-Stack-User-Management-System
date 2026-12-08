@@ -60,6 +60,68 @@ export const getUsers = async (req, res) => {
 };
 
 /**
+ * Return dashboard metrics and registration history calculated by MongoDB.
+ * @route GET /api/users/analytics
+ */
+export const getUserAnalytics = async (req, res) => {
+  try {
+    const now = new Date();
+    const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const historyStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
+
+    const [result] = await User.aggregate([
+      {
+        $facet: {
+          summary: [
+            { $group: { _id: null, totalUsers: { $sum: 1 }, averageAge: { $avg: "$age" } } },
+          ],
+          newUsersThisMonth: [
+            { $match: { createdAt: { $gte: currentMonthStart, $lt: nextMonthStart } } },
+            { $count: "count" },
+          ],
+          registrations: [
+            { $match: { createdAt: { $gte: historyStart, $lt: nextMonthStart } } },
+            {
+              $group: {
+                _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: "UTC" } },
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { _id: 1 } },
+          ],
+          recentUsers: [
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $limit: 5 },
+            { $project: { name: 1, email: 1, age: 1, createdAt: 1 } },
+          ],
+        },
+      },
+    ]);
+
+    const registrationsByMonth = new Map(
+      (result?.registrations ?? []).map(({ _id, count }) => [_id, count]),
+    );
+    const registrations = Array.from({ length: 12 }, (_, index) => {
+      const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1));
+      const key = `${month.getUTCFullYear()}-${String(month.getUTCMonth() + 1).padStart(2, "0")}`;
+      return { month: key, count: registrationsByMonth.get(key) ?? 0 };
+    });
+    const summary = result?.summary?.[0];
+
+    res.status(200).json({
+      totalUsers: summary?.totalUsers ?? 0,
+      newUsersThisMonth: result?.newUsersThisMonth?.[0]?.count ?? 0,
+      averageAge: summary?.averageAge == null ? null : Math.round(summary.averageAge * 10) / 10,
+      registrations,
+      recentUsers: result?.recentUsers ?? [],
+    });
+  } catch {
+    res.status(500).json({ message: "Unable to load dashboard analytics. Please try again." });
+  }
+};
+
+/**
  * Retrieve a single user by their MongoDB ObjectId.
  *
  * @desc    Get one user by ID
