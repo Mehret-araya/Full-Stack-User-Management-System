@@ -10,7 +10,13 @@ import AdminInvite from "../models/AdminInvite.js";
 import User from "../models/User.js";
 import { getCurrentAdmin, login, logout } from "../controllers/authController.js";
 import requireAuth from "../middleware/requireAuth.js";
-import { bootstrapAdmin, initializeAuth, SESSION_COOKIE_NAME } from "../utils/auth.js";
+import {
+  bootstrapAdmin,
+  hashInvitationCode,
+  initializeAuth,
+  SESSION_COOKIE_NAME,
+} from "../utils/auth.js";
+import { registerAdmin } from "../controllers/authController.js";
 import authRoutes from "../routes/authRoutes.js";
 import userRoutes from "../routes/userRoutes.js";
 
@@ -329,6 +335,16 @@ test("invited registration validates input, hashes password, rejects duplicates,
   const tokenHash = createHash("sha256").update(invitationCode).digest("hex");
   assert.equal(invitations.has(tokenHash), true);
 
+  const savedExpiry = invitations.get(tokenHash).expiresAt;
+  invitations.get(tokenHash).expiresAt = new Date(Date.now() - 1000);
+  const expiredInvitationResponse = await fetch(`${baseUrl}/api/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ ...registration, invitationCode }),
+  });
+  assert.equal(expiredInvitationResponse.status, 403);
+  invitations.get(tokenHash).expiresAt = savedExpiry;
+
   const weakPasswordResponse = await fetch(`${baseUrl}/api/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json", connection: "close" },
@@ -372,4 +388,100 @@ test("invited registration validates input, hashes password, rejects duplicates,
     body: JSON.stringify({ email: registration.email, password: registration.password }),
   });
   assert.equal(newAdminLogin.status, 200);
+});
+
+test("bootstrap invitation code is stored hashed and only accepts the exact code once", async (t) => {
+  await configureTestAuth();
+  const originals = {
+    adminFindOne: Admin.findOne,
+    adminExists: Admin.exists,
+    adminCreate: Admin.create,
+    inviteCreate: AdminInvite.create,
+    inviteDeleteMany: AdminInvite.deleteMany,
+    inviteExists: AdminInvite.exists,
+    inviteFindOneAndDelete: AdminInvite.findOneAndDelete,
+  };
+  const adminRecords = [];
+  let bootstrapInvite = null;
+  let bootstrapSeedCount = 0;
+
+  Admin.findOne = () => ({ select: async () => adminRecords[0] ?? null });
+  Admin.exists = async () => false;
+  Admin.create = async (document) => {
+    const admin = { ...document, _id: "registered-admin-id" };
+    adminRecords.push(admin);
+    return admin;
+  };
+  AdminInvite.deleteMany = async ({ source }) => {
+    if (source === "bootstrap") bootstrapInvite = null;
+    return { deletedCount: 0 };
+  };
+  AdminInvite.create = async (document) => {
+    bootstrapInvite = document;
+    bootstrapSeedCount += 1;
+    return document;
+  };
+  AdminInvite.exists = async ({ tokenHash, expiresAt }) => (
+    bootstrapInvite
+      && bootstrapInvite.tokenHash === tokenHash
+      && bootstrapInvite.expiresAt > expiresAt.$gt
+      ? { _id: tokenHash }
+      : null
+  );
+  AdminInvite.findOneAndDelete = async ({ tokenHash, expiresAt }) => {
+    if (!bootstrapInvite || bootstrapInvite.tokenHash !== tokenHash || bootstrapInvite.expiresAt <= expiresAt.$gt) {
+      return null;
+    }
+    const consumed = bootstrapInvite;
+    bootstrapInvite = null;
+    return consumed;
+  };
+  t.after(() => {
+    Admin.findOne = originals.adminFindOne;
+    Admin.exists = originals.adminExists;
+    Admin.create = originals.adminCreate;
+    AdminInvite.create = originals.inviteCreate;
+    AdminInvite.deleteMany = originals.inviteDeleteMany;
+    AdminInvite.exists = originals.inviteExists;
+    AdminInvite.findOneAndDelete = originals.inviteFindOneAndDelete;
+  });
+
+  const configuredCode = "a".repeat(64);
+  await assert.rejects(
+    bootstrapAdmin({ ADMIN_INVITATION_CODE: "short-code" }),
+    /64 hexadecimal characters/,
+  );
+  await bootstrapAdmin({ ADMIN_INVITATION_CODE: configuredCode });
+  assert.equal(adminRecords.length, 0);
+  assert.equal(bootstrapSeedCount, 1);
+  assert.equal(bootstrapInvite.tokenHash, hashInvitationCode(configuredCode));
+  assert.notEqual(bootstrapInvite.tokenHash, configuredCode);
+  assert.equal(bootstrapInvite.source, "bootstrap");
+
+  const registration = {
+    name: "First Admin",
+    email: "first-admin@example.test",
+    password: "Strong-password-2026!",
+    confirmPassword: "Strong-password-2026!",
+  };
+  const invalidResponse = makeResponse();
+  await registerAdmin({ body: { ...registration, invitationCode: "b".repeat(64) } }, invalidResponse);
+  assert.equal(invalidResponse.statusCode, 403);
+  assert.equal(adminRecords.length, 0);
+
+  const validResponse = makeResponse();
+  await registerAdmin({ body: { ...registration, invitationCode: configuredCode } }, validResponse);
+  assert.equal(validResponse.statusCode, 201);
+  assert.equal(JSON.stringify(validResponse.body).includes(configuredCode), false);
+  assert.equal(adminRecords.length, 1);
+  assert.equal(await bcrypt.compare(registration.password, adminRecords[0].passwordHash), true);
+
+  await bootstrapAdmin({ ADMIN_INVITATION_CODE: configuredCode });
+  assert.equal(bootstrapSeedCount, 1);
+  assert.equal(bootstrapInvite, null);
+
+  const reusedResponse = makeResponse();
+  await registerAdmin({ body: { ...registration, invitationCode: configuredCode } }, reusedResponse);
+  assert.equal(reusedResponse.statusCode, 403);
+  assert.match(reusedResponse.body.message, /signed-in administrator/i);
 });
