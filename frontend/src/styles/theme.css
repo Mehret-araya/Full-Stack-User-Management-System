@@ -479,6 +479,216 @@ body {
   color: var(--color-success);
 }
 
+/* -------------------- Dashboard Analytics -------------------- */
+
+.us-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.us-analytics-card {
+  min-width: 0;
+  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.us-analytics-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.us-analytics-card-heading h2,
+.us-analytics-error h2 {
+  margin: 0 0 5px;
+  color: var(--color-navy);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.us-analytics-card-heading p,
+.us-analytics-error p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+}
+
+.us-analytics-period,
+.us-recent-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--bg-lavender);
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.us-registration-chart {
+  position: relative;
+  height: 220px;
+  padding: 8px 0 0;
+}
+
+.us-chart-gridlines {
+  position: absolute;
+  inset: 8px 0 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.us-chart-gridlines span {
+  border-top: 1px dashed #e8e5f1;
+}
+
+.us-chart-columns {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(3px, 1.2vw, 12px);
+  height: 100%;
+}
+
+.us-chart-column {
+  display: grid;
+  grid-template-rows: 18px minmax(0, 1fr) 22px;
+  justify-items: center;
+  min-width: 0;
+}
+
+.us-chart-count {
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.us-chart-bar-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.us-chart-bar {
+  width: min(26px, 74%);
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #9b83ee 0%, #7153d9 100%);
+  transition: height 240ms ease;
+}
+
+.us-chart-month {
+  align-self: end;
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+}
+
+.us-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.us-recent-user {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid #efedf5;
+}
+
+.us-recent-user:last-child {
+  border-bottom: 0;
+}
+
+.us-recent-user .us-avatar {
+  flex: 0 0 38px;
+}
+
+.us-recent-user-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.us-recent-user-info strong,
+.us-recent-user-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.us-recent-user-info strong {
+  color: var(--color-navy);
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+
+.us-recent-user-info span,
+.us-recent-user time {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+.us-recent-user time {
+  flex: 0 0 auto;
+}
+
+.us-analytics-empty {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.us-analytics-error {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding: 20px 22px;
+  border: 1px solid #f1d5d5;
+  border-radius: var(--radius-lg);
+  background: #fffafa;
+  color: #bd4e55;
+}
+
+.us-analytics-error > i {
+  font-size: 1.4rem;
+}
+
+.us-analytics-error > div {
+  flex: 1;
+}
+
+.us-analytics-loading .us-analytics-card {
+  min-height: 285px;
+}
+
 /* -------------------- Directory / Users Card & Toolbar -------------------- */
 
 .us-directory-card {
@@ -1013,6 +1223,10 @@ body {
   .us-stats-grid > :last-child {
     grid-column: span 2;
   }
+
+  .us-analytics-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 767px) {
@@ -1073,6 +1287,37 @@ body {
 
   .us-stats-grid > :last-child {
     grid-column: span 1;
+  }
+
+  .us-analytics-card {
+    padding: 18px 16px;
+  }
+
+  .us-registration-chart {
+    height: 190px;
+  }
+
+  .us-chart-month {
+    font-size: 0.6rem;
+  }
+
+  .us-recent-user {
+    gap: 8px;
+  }
+
+  .us-recent-user time {
+    max-width: 64px;
+    text-align: right;
+  }
+
+  .us-analytics-error {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+
+  .us-analytics-error .us-btn-primary {
+    width: 100%;
   }
 
   .us-directory-header {
