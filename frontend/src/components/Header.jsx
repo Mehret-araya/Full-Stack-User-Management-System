@@ -17,7 +17,7 @@ import { NavLink } from "react-router-dom";
  * @param {Function} props.onAddUser - Opens the Create New User modal.
  * @returns {JSX.Element} Sticky top navigation bar.
  */
-function Header({ totalUsers, recentUsersCount, hasApiError, onAddUser }) {
+function Header({ totalUsers, recentUsersCount, hasApiError, adminEmail, onAddUser, onLogout, onInviteAdmin }) {
   const [openMenu, setOpenMenu] = useState(null); // "notifications" | "profile" | null
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const actionsRef = useRef(null);
@@ -161,9 +161,9 @@ function Header({ totalUsers, recentUsersCount, hasApiError, onAddUser }) {
           {openMenu === "profile" && (
             <div className="us-dropdown" role="menu">
               <div className="us-dropdown-header">
-                <p className="us-dropdown-title">UserSpace Directory</p>
+                <p className="us-dropdown-title">{adminEmail || "Admin workspace"}</p>
                 <p className="us-dropdown-sub">
-                  {totalUsers} {totalUsers === 1 ? "user record" : "user records"} stored
+                  {totalUsers} {totalUsers === 1 ? "user record" : "user records"} managed
                 </p>
               </div>
 
@@ -187,6 +187,31 @@ function Header({ totalUsers, recentUsersCount, hasApiError, onAddUser }) {
                 <i className="bi bi-people" aria-hidden="true" />
                 <span>View All Users</span>
               </NavLink>
+
+              <button
+                type="button"
+                className="us-dropdown-item"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onInviteAdmin();
+                }}
+              >
+                <i className="bi bi-person-plus" aria-hidden="true" />
+                <span>Invite administrator</span>
+              </button>
+
+              <div className="us-dropdown-divider" />
+              <button
+                type="button"
+                className="us-dropdown-item is-logout"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onLogout();
+                }}
+              >
+                <i className="bi bi-box-arrow-right" aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
             </div>
           )}
         </div>
