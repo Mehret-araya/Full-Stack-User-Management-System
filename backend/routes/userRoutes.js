@@ -4,6 +4,7 @@
  */
 
 import express from "express";
+import requireAuth from "../middleware/requireAuth.js";
 
 // Import CRUD controller handlers for user operations
 import {
@@ -17,6 +18,9 @@ import {
 
 // Initialize an isolated Express Router instance
 const router = express.Router();
+
+// All user CRUD and analytics routes require a valid admin session.
+router.use(requireAuth);
 
 // @route   POST /api/users/
 // @desc    Create a new user
