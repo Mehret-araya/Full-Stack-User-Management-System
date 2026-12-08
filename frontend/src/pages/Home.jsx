@@ -10,11 +10,19 @@ import toast from "react-hot-toast";
 import api from "../services/api";
 import Header from "../components/Header";
 import DashboardHero from "../components/DashboardHero";
-import StatsCards from "../components/StatsCards";
+import DashboardAnalytics from "../components/DashboardAnalytics";
 import UserTable from "../components/UserTable";
 import UserModal from "../components/UserModal";
 import DeleteConfirmModal from "../components/DeleteConfirmModal";
 import { countRecentlyAddedUsers, extractApiErrorMessage } from "../utils/userHelpers";
+
+const EMPTY_ANALYTICS = {
+  totalUsers: 0,
+  newUsersThisMonth: 0,
+  averageAge: null,
+  registrations: [],
+  recentUsers: [],
+};
 
 /**
  * `Home` workspace component.
@@ -27,6 +35,9 @@ function Home({ view = "dashboard" }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Modal state for Add / Edit user
@@ -36,6 +47,44 @@ function Home({ view = "dashboard" }) {
   // Modal state for Delete confirmation
   const [userToDelete, setUserToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  const refreshAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    try {
+      const response = await api.get("/analytics");
+      setAnalytics(response.data);
+      setAnalyticsError(null);
+    } catch (err) {
+      setAnalyticsError(extractApiErrorMessage(err, "Unable to load dashboard analytics."));
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view !== "dashboard") return undefined;
+
+    let isMounted = true;
+    api
+      .get("/analytics")
+      .then((response) => {
+        if (!isMounted) return;
+        setAnalytics(response.data);
+        setAnalyticsError(null);
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setAnalyticsError(extractApiErrorMessage(err, "Unable to load dashboard analytics."));
+        }
+      })
+      .finally(() => {
+        if (isMounted) setAnalyticsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [view]);
 
   // Initial fetch on mount (state updates occur only after async resolution)
   useEffect(() => {
@@ -121,15 +170,13 @@ function Home({ view = "dashboard" }) {
       await api.delete(`/${userToDelete._id}`);
       toast.success("User deleted successfully!");
       setUserToDelete(null);
-      await refreshUsers();
+      await Promise.all([refreshUsers(), refreshAnalytics()]);
     } catch (err) {
       toast.error(extractApiErrorMessage(err, "Failed to delete user."));
     } finally {
       setDeleting(false);
     }
-  }, [userToDelete, refreshUsers]);
-
-  const hasActiveSearch = searchQuery.trim().length > 0;
+  }, [userToDelete, refreshUsers, refreshAnalytics]);
 
   return (
     <div className="us-app-shell">
@@ -144,11 +191,11 @@ function Home({ view = "dashboard" }) {
         {view === "dashboard" && (
           <>
             <DashboardHero onAddUser={handleOpenCreateModal} />
-            <StatsCards
-              users={users}
-              filteredCount={filteredUsers.length}
-              hasActiveSearch={hasActiveSearch}
-              loading={loading}
+            <DashboardAnalytics
+              analytics={analytics}
+              loading={analyticsLoading}
+              error={analyticsError}
+              onRetry={refreshAnalytics}
             />
           </>
         )}
@@ -174,7 +221,10 @@ function Home({ view = "dashboard" }) {
           key={editingUser?._id || "create-user"}
           selectedUser={editingUser}
           onClose={handleCloseUserModal}
-          onSuccess={() => refreshUsers()}
+          onSuccess={() => {
+            refreshUsers();
+            if (view === "dashboard") refreshAnalytics();
+          }}
         />
       )}
 
