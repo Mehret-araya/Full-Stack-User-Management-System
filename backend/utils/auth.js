@@ -1,10 +1,15 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import Admin from "../models/Admin.js";
+import AdminInvite from "../models/AdminInvite.js";
 
 const TOKEN_LIFETIME_SECONDS = 8 * 60 * 60;
 export const SESSION_COOKIE_NAME = "userspace_session";
+
+export function hashInvitationCode(code) {
+  return createHash("sha256").update(code).digest("hex");
+}
 
 let jwtSecret = "";
 let dummyPasswordHash = "";
@@ -23,6 +28,22 @@ export async function initializeAuth(env = process.env) {
 export async function bootstrapAdmin(env = process.env) {
   const existingAdmin = await Admin.findOne({}).select("_id");
   if (existingAdmin) return;
+
+  const invitationCode = env.ADMIN_INVITATION_CODE?.trim();
+  if (invitationCode) {
+    if (!/^[a-f\d]{64}$/i.test(invitationCode)) {
+      throw new Error("ADMIN_INVITATION_CODE must be 64 hexadecimal characters generated from 32 random bytes.");
+    }
+
+    await AdminInvite.deleteMany({ source: "bootstrap" });
+    await AdminInvite.create({
+      tokenHash: hashInvitationCode(invitationCode),
+      source: "bootstrap",
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+    console.log("Initial admin invitation configured.");
+    return;
+  }
 
   const email = env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = env.ADMIN_PASSWORD;
