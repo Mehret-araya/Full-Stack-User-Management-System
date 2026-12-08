@@ -7,14 +7,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../services/api";
+import api, { authApi } from "../services/api";
 import Header from "../components/Header";
 import DashboardHero from "../components/DashboardHero";
 import DashboardAnalytics from "../components/DashboardAnalytics";
 import UserTable from "../components/UserTable";
 import UserModal from "../components/UserModal";
 import DeleteConfirmModal from "../components/DeleteConfirmModal";
+import InviteAdminModal from "../components/InviteAdminModal";
 import { countRecentlyAddedUsers, extractApiErrorMessage } from "../utils/userHelpers";
+import { useAuth } from "../auth/context";
 
 const EMPTY_ANALYTICS = {
   totalUsers: 0,
@@ -32,6 +34,7 @@ const EMPTY_ANALYTICS = {
  * @returns {JSX.Element} Full UserSpace workspace layout.
  */
 function Home({ view = "dashboard" }) {
+  const { admin, logout } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -47,6 +50,10 @@ function Home({ view = "dashboard" }) {
   // Modal state for Delete confirmation
   const [userToDelete, setUserToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [invitation, setInvitation] = useState(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteError, setInviteError] = useState("");
 
   const refreshAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
@@ -147,6 +154,29 @@ function Home({ view = "dashboard" }) {
 
   const recentUsersCount = useMemo(() => countRecentlyAddedUsers(users), [users]);
 
+  const handleLogout = useCallback(async () => {
+    try {
+      await logout();
+    } catch {
+      toast.error("Could not sign out. Check your connection and try again.");
+    }
+  }, [logout]);
+
+  const handleInviteAdmin = useCallback(async () => {
+    setInviteModalOpen(true);
+    setInvitation(null);
+    setInviteError("");
+    setInviteLoading(true);
+    try {
+      const { data } = await authApi.post("/invitations");
+      setInvitation(data);
+    } catch (requestError) {
+      setInviteError(requestError.response?.data?.message || "Unable to create an invitation.");
+    } finally {
+      setInviteLoading(false);
+    }
+  }, []);
+
   const handleOpenCreateModal = useCallback(() => {
     setEditingUser(null);
     setUserModalOpen(true);
@@ -185,6 +215,9 @@ function Home({ view = "dashboard" }) {
         recentUsersCount={recentUsersCount}
         hasApiError={Boolean(error)}
         onAddUser={handleOpenCreateModal}
+        adminEmail={admin?.email}
+        onLogout={handleLogout}
+        onInviteAdmin={handleInviteAdmin}
       />
 
       <main className="us-main">
@@ -235,6 +268,14 @@ function Home({ view = "dashboard" }) {
         onClose={() => setUserToDelete(null)}
         onConfirm={handleConfirmDelete}
       />
+      {inviteModalOpen && (
+        <InviteAdminModal
+          invitation={invitation}
+          loading={inviteLoading}
+          error={inviteError}
+          onClose={() => setInviteModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
