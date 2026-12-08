@@ -1,19 +1,26 @@
 /**
- * @fileoverview Root application component.
- * Serves as the top-level React component that renders the main `Home` page.
+ * @fileoverview Root application component configuring client-side routing.
+ * Maps `/` to the Dashboard overview and `/users` to the focused User Directory view.
  */
 
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 
 /**
  * Root `App` component.
  *
- * @returns {JSX.Element} The rendered Home page component.
+ * @returns {JSX.Element} Router-wrapped UserSpace application.
  */
 function App() {
-  // Render the primary User Management System dashboard
-  return <Home />;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home view="dashboard" />} />
+        <Route path="/users" element={<Home view="users" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-// Export App as the default component for `main.jsx`
 export default App;
