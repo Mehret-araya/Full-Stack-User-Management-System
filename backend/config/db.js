@@ -18,18 +18,26 @@ import mongoose from "mongoose";
  * @returns {Promise<void>} Resolves once the MongoDB connection is established.
  */
 const connectDB = async () => {
+  const mongoUri = process.env.MONGO_URI?.trim();
+
+  if (!mongoUri) {
+    throw new Error(
+      "Missing MONGO_URI. Add your MongoDB connection string to backend/.env (see backend/.env.example).",
+    );
+  }
+
   try {
-    // Attempt to connect to MongoDB using the URI stored in process.env.MONGO_URI
-    const conn = await mongoose.connect(process.env.MONGO_URI);
+    // Attempt to connect to MongoDB using the URI stored in backend/.env
+    const conn = await mongoose.connect(mongoUri);
 
     // Log the connected host name to confirm a successful database connection
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
-    // Log the failure reason for easier debugging during startup
-    console.error("Database Connection Error:", error.message);
-
-    // Exit the process with failure code (1) because the API cannot function without DB access
-    process.exit(1);
+    // Avoid logging the raw driver error because it can contain connection details.
+    throw new Error(
+      "Could not connect to MongoDB. Check MONGO_URI, network access, and MongoDB availability.",
+      { cause: error },
+    );
   }
 };
 
