@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 const adminInviteSchema = new mongoose.Schema(
   {
     tokenHash: { type: String, required: true, unique: true },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, required: true, ref: "Admin" },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin" },
+    source: { type: String, enum: ["admin", "bootstrap"], default: "admin" },
     expiresAt: { type: Date, required: true },
   },
   { versionKey: false },
