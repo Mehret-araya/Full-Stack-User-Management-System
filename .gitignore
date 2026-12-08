@@ -8,3 +8,6 @@ frontend/node_modules/
 !**/.env.example
 
 dist/
+
+.cursor/hooks.json
+.cursor/hooks/after-agent-response.js
