@@ -9,12 +9,12 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
-// Load environment variables (such as PORT and MONGO_URI) from the `.env` file into `process.env`
-dotenv.config();
-
-// Connect to the MongoDB database before handling incoming requests
-connectDB();
+// Resolve backend/.env relative to this file, regardless of the launch directory.
+const backendDir = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(backendDir, ".env") });
 
 // Create the Express application instance
 const app = express();
@@ -42,7 +42,15 @@ app.get("/", (req, res) => {
 // Use the port defined in environment variables, or fall back to port 5000 for local development
 const PORT = process.env.PORT || 5000;
 
-// Start listening for incoming HTTP connections on the configured port
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// Start accepting requests only after MongoDB is available.
+const startServer = async () => {
+  await connectDB();
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+};
+
+startServer().catch((error) => {
+  console.error("Backend startup failed:", error.message);
+  process.exit(1);
 });
