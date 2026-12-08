@@ -5,12 +5,14 @@
  */
 
 import userRoutes from "./routes/userRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { bootstrapAdmin, initializeAuth } from "./utils/auth.js";
 
 // Resolve backend/.env relative to this file, regardless of the launch directory.
 const backendDir = path.dirname(fileURLToPath(import.meta.url));
@@ -22,10 +24,16 @@ const app = express();
 // -------------------- Middleware Configuration --------------------
 
 // Enable Cross-Origin Resource Sharing (CORS) so the React frontend can communicate with this API
-app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_ORIGIN || "http://localhost:5173",
+  credentials: true,
+}));
 
 // Parse incoming requests with JSON payloads and expose them on `req.body`
 app.use(express.json());
+
+// Public authentication endpoints issue and clear the admin session cookie.
+app.use("/api/auth", authRoutes);
 
 // -------------------- API Route Registration --------------------
 
@@ -44,7 +52,9 @@ const PORT = process.env.PORT || 5000;
 
 // Start accepting requests only after MongoDB is available.
 const startServer = async () => {
+  await initializeAuth();
   await connectDB();
+  await bootstrapAdmin();
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
