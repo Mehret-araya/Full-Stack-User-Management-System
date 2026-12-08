@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import AdminSession from "../models/AdminSession.js";
 import Admin from "../models/Admin.js";
@@ -6,6 +6,7 @@ import AdminInvite from "../models/AdminInvite.js";
 import {
   createSessionToken,
   getSessionCookieOptions,
+  hashInvitationCode,
   readSessionCookie,
   SESSION_COOKIE_NAME,
   validateAdminCredentials,
@@ -40,7 +41,7 @@ export function getCurrentAdmin(req, res) {
 export async function createAdminInvitation(req, res) {
   try {
     const invitationCode = randomBytes(32).toString("base64url");
-    const tokenHash = createHash("sha256").update(invitationCode).digest("hex");
+    const tokenHash = hashInvitationCode(invitationCode);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await AdminInvite.create({ tokenHash, createdBy: req.admin.id, expiresAt });
     return res.status(201).json({ invitationCode, expiresAt });
@@ -70,16 +71,20 @@ export async function registerAdmin(req, res) {
   if (password !== confirmPassword) {
     return res.status(400).json({ message: "Passwords do not match." });
   }
-  if (typeof invitationCode !== "string" || invitationCode.length < 32 || invitationCode.length > 128) {
-    return res.status(403).json({ message: "A valid administrator invitation is required." });
+  if (typeof invitationCode !== "string" || invitationCode.trim().length < 32 || invitationCode.trim().length > 128) {
+    return res.status(403).json({
+      message: "Enter a valid invitation code. If an administrator already exists, ask them to issue an invitation from the Workspace menu.",
+    });
   }
 
   try {
-    const tokenHash = createHash("sha256").update(invitationCode).digest("hex");
+    const tokenHash = hashInvitationCode(invitationCode.trim());
     const invitationQuery = { tokenHash, expiresAt: { $gt: new Date() } };
     const invitationExists = await AdminInvite.exists(invitationQuery);
     if (!invitationExists) {
-      return res.status(403).json({ message: "This invitation is invalid, expired, or already used." });
+      return res.status(403).json({
+        message: "This invitation is invalid, expired, or already used. Ask a signed-in administrator to issue a fresh invitation.",
+      });
     }
 
     if (await Admin.exists({ email: normalizedEmail })) {
@@ -88,7 +93,9 @@ export async function registerAdmin(req, res) {
 
     const invitation = await AdminInvite.findOneAndDelete(invitationQuery);
     if (!invitation) {
-      return res.status(403).json({ message: "This invitation is invalid, expired, or already used." });
+      return res.status(403).json({
+        message: "This invitation is invalid, expired, or already used. Ask a signed-in administrator to issue a fresh invitation.",
+      });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
