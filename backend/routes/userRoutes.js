@@ -9,6 +9,7 @@ import express from "express";
 import {
   createUser,
   getUsers,
+  getUserAnalytics,
   getUserById,
   updateUser,
   deleteUser,
@@ -24,6 +25,10 @@ router.post("/", createUser);
 // @route   GET /api/users/
 // @desc    Fetch all users
 router.get("/", getUsers);
+
+// @route   GET /api/users/analytics
+// @desc    Fetch MongoDB-backed dashboard analytics
+router.get("/analytics", getUserAnalytics);
 
 // @route   GET /api/users/:id
 // @desc    Fetch a single user by MongoDB ID
